@@ -167,7 +167,7 @@ final class FlashlightOverlay {
         s.safeGetUniform("LightV").set(v.x, v.y, v.z);
         s.safeGetUniform("LightColor").set(COLOR[0], COLOR[1], COLOR[2]);
         s.safeGetUniform("Cone").set(Mth.cos(inner), cosOuter);
-        s.safeGetUniform("Params").set(range, 0.06F * beamVis * lvl, (float) steps, (float) center.dist);
+        s.safeGetUniform("Params").set(range, 0.045F * beamVis * lvl, (float) Math.max(steps, 28), (float) center.dist);
         float time = (float) ((System.nanoTime() / 1.0e9) % 1000.0);
         s.safeGetUniform("Extra").set(amb, (float) Math.tan(outer), time, Config.FLASH_DUST.get().floatValue());
         s.safeGetUniform("CamPos").set((float) (camPos.x % 1024.0), (float) (camPos.y % 1024.0), (float) (camPos.z % 1024.0));
@@ -203,6 +203,12 @@ final class FlashlightOverlay {
             bi[k] = bright(world, e, hitIn[k], dirIn[k], 1F, intensity, range);
             bo[k] = 0F;   // le bord du cône s'éteint doucement
         }
+        for (int k = 0; k < N; k++) {
+            boolean broken = !linked(center, hitIn[k])
+                    || !linked(hitIn[k], hitIn[(k + 1) % N])
+                    || !linked(hitIn[k], hitIn[(k + N - 1) % N]);
+            if (broken) bi[k] *= 0.35F;   // évite un bord net là où la surface s'interrompt
+        }
 
         List<float[]> tris = new ArrayList<>();
         for (int k = 0; k < N; k++) {
@@ -214,9 +220,9 @@ final class FlashlightOverlay {
         if (tris.isEmpty()) return;
 
         // 1) multiplicatif : fait ressortir la texture de la surface, quel que soit le shaderpack (répété pour la force)
-        emit(tris, spotMul, GlStateManager.SourceFactor.DST_COLOR, 1F * spot * dark, 3);
+        emit(tris, spotMul, GlStateManager.SourceFactor.DST_COLOR, 0.6F * spot * dark, 2);
         // 2) additif léger : garantit une tache visible même dans le noir complet
-        emit(tris, spotAdd, GlStateManager.SourceFactor.ONE, 0.30F * spot * dark, 1);
+        emit(tris, spotAdd, GlStateManager.SourceFactor.ONE, 0.10F * spot * dark, 1);
     }
 
     private static void addTri(List<float[]> out, Hit a, float ba, Hit b, float bb, Hit c, float bc) {
@@ -230,7 +236,10 @@ final class FlashlightOverlay {
 
     /** Deux impacts voisins appartiennent à la même surface s'ils sont à des distances proches (sinon bord d'obstacle). */
     private static boolean linked(Hit a, Hit b) {
-        return a.surface && b.surface && Math.abs(a.dist - b.dist) <= 0.8 + 0.35 * Math.min(a.dist, b.dist);
+        if (!a.surface || !b.surface) return false;
+        // même face de bloc, même plan : toujours reliés, même vus de très près et en biais
+        if (a.normal.equals(b.normal) && Math.abs(a.pos.subtract(b.pos).dot(a.normal)) < 0.02) return true;
+        return Math.abs(a.dist - b.dist) <= 0.8 + 0.35 * Math.min(a.dist, b.dist);
     }
 
     private static void emit(List<float[]> tris, ShaderInstance shader, GlStateManager.SourceFactor src, float scale, int reps) {
@@ -255,7 +264,7 @@ final class FlashlightOverlay {
     private static float bright(Level world, Entity e, Hit h, Vec3 dir, float radial, float intensity, float range) {
         if (radial <= 0F || !h.surface || !visibleFromEye(world, e, h)) return 0F;
         float ndl = (float) Math.max(0.0, -h.normal.dot(dir));
-        float shade = intensity * radial * falloff((float) h.dist, range) * (0.2F + 0.8F * ndl);
+        float shade = 0.5F * intensity * radial * falloff((float) h.dist, range) * (0.2F + 0.8F * ndl);
         return 1F - (float) Math.exp(-shade);
     }
 
