@@ -76,7 +76,7 @@ void main() {
     // Diffusion vers l'avant : le faisceau éblouit quand on le regarde de face
     float g = 0.55;
     float hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * dot(rd, LightDir), 1.5);
-    float phase = 0.35 + 0.65 * clamp(hg * 0.22, 0.0, 2.0);
+    float phase = 0.35 + 0.65 * clamp(hg * 0.22, 0.0, 1.6);
 
     float scatter = 0.0;
     for (int i = 0; i < steps; i++) {
@@ -101,7 +101,7 @@ void main() {
         int i0 = int(floor(s));
         float rim = mix(rimAt(i0), rimAt(i0 + 1), s - float(i0));
         float surf = mix(centerAx, rim, rho);
-        float vis = 1.0 - smoothstep(surf - 0.6 - 0.04 * surf, surf + 0.02, a);
+        float vis = 1.0 - smoothstep(surf - 1.2 - 0.08 * surf, surf + 0.02, a);
         if (vis <= 0.0) continue;
 
         // Cœur plus lumineux que le bord

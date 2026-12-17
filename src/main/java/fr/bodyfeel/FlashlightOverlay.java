@@ -11,6 +11,8 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Camera;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -27,7 +29,9 @@ import org.joml.Vector3f;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Faisceau de lampe compatible shaderpacks (Oculus/Iris).
@@ -56,6 +60,22 @@ final class FlashlightOverlay {
         Vec3 pos = Vec3.ZERO;
         Vec3 normal = Vec3.ZERO;
         boolean surface;
+        BlockPos block;
+        Direction face;
+    }
+
+    private record FaceKey(long pos, int dir) {}
+
+    private static final class Face {
+        final BlockPos pos;
+        final Direction dir;
+        final double plane;
+
+        Face(BlockPos pos, Direction dir, double plane) {
+            this.pos = pos;
+            this.dir = dir;
+            this.plane = plane;
+        }
     }
 
     // ---------------------------------------------------------------- capture (fin du rendu du monde)
@@ -133,13 +153,9 @@ final class FlashlightOverlay {
         Vec3 axis = toWorld(d).normalize();
         Hit center = cast(world, player, start, axis, range);
 
-        Vec3[] dirIn = new Vec3[N], dirOut = new Vec3[N];
-        Hit[] hitIn = new Hit[N], hitOut = new Hit[N];
+        Hit[] hitOut = new Hit[N];
         for (int k = 0; k < N; k++) {
-            dirIn[k] = ringDir(d, u, v, inner, k);
-            dirOut[k] = ringDir(d, u, v, outer, k);
-            hitIn[k] = cast(world, player, start, dirIn[k], range);
-            hitOut[k] = cast(world, player, start, dirOut[k], range);
+            hitOut[k] = cast(world, player, start, ringDir(d, u, v, outer, k, N, 0F), range);
         }
 
         // ---- Faisceau dans l'air
@@ -150,7 +166,7 @@ final class FlashlightOverlay {
         }
 
         // ---- Tache de lumière sur les surfaces
-        drawSpot(world, player, start, axis, range, center, hitIn, hitOut, dirIn, dirOut);
+        drawSpot(world, player, start, axis, range, d, u, v, inner, outer, center, hitOut);
     }
 
     private static void drawBeam(Vector3f o, Vector3f d, Vector3f u, Vector3f v, float inner, float outer,
@@ -167,7 +183,7 @@ final class FlashlightOverlay {
         s.safeGetUniform("LightV").set(v.x, v.y, v.z);
         s.safeGetUniform("LightColor").set(COLOR[0], COLOR[1], COLOR[2]);
         s.safeGetUniform("Cone").set(Mth.cos(inner), cosOuter);
-        s.safeGetUniform("Params").set(range, 0.06F * beamVis * lvl, (float) Math.max(steps, 28), (float) center.dist);
+        s.safeGetUniform("Params").set(range, 0.052F * beamVis * lvl, (float) Math.max(steps, 28), (float) center.dist);
         float time = (float) ((System.nanoTime() / 1.0e9) % 1000.0);
         s.safeGetUniform("Extra").set(amb, (float) Math.tan(outer), time, Config.FLASH_DUST.get().floatValue());
         s.safeGetUniform("CamPos").set((float) (camPos.x % 1024.0), (float) (camPos.y % 1024.0), (float) (camPos.z % 1024.0));
@@ -190,50 +206,138 @@ final class FlashlightOverlay {
         BufferUploader.drawWithShader(buf.end());
     }
 
+    /**
+     * Tache de lumière calculée face de bloc par face de bloc : chaque face touchée par un rayon (et ses voisines
+     * coplanaires) est découpée en 4x4 cases dont les coins reçoivent l'éclairement exact du projecteur.
+     * Rien ne relie deux surfaces éloignées, donc pas de nappes dans l'air, et pas de trous non plus.
+     */
     private static void drawSpot(Level world, Entity e, Vec3 start, Vec3 axis, float range,
-                                 Hit center, Hit[] hitIn, Hit[] hitOut, Vec3[] dirIn, Vec3[] dirOut) {
+                                 Vector3f d, Vector3f u, Vector3f v, float inner, float outer, Hit center, Hit[] hitOut) {
         float intensity = 9F * Config.FLASH_INTENSITY.get().floatValue() * lvl;
         float spot = Config.FLASH_SPOT.get().floatValue();
         if (intensity <= 0F || spot <= 0F) return;
         float dark = 1F - 0.85F * amb;   // presque invisible en plein jour, comme une vraie lampe
 
-        float bc = bright(world, e, center, axis, 1F, intensity, range);
-        float[] bi = new float[N], bo = new float[N];
-        for (int k = 0; k < N; k++) {
-            bi[k] = bright(world, e, hitIn[k], dirIn[k], 1F, intensity, range);
-            bo[k] = 0F;   // le bord du cône s'éteint doucement
+        // ---- 1) Quelles faces sont touchées ?
+        Map<FaceKey, Face> faces = new LinkedHashMap<>();
+        addFace(faces, center);
+        for (Hit h : hitOut) addFace(faces, h);
+        for (int ring = 1; ring <= 4; ring++) {
+            int n = 6 * ring;
+            float theta = outer * ring / 5F;
+            for (int k = 0; k < n; k++) {
+                addFace(faces, cast(world, e, start, ringDir(d, u, v, theta, k, n, ring * 0.5F), range));
+            }
         }
 
+        // ---- 2) Voisines coplanaires (comble les espaces entre les rayons)
+        for (Face f : new ArrayList<>(faces.values())) {
+            if (faces.size() > 260) break;
+            int ax = f.dir.getAxis().ordinal();
+            for (int da = -1; da <= 1; da++) {
+                for (int db = -1; db <= 1; db++) {
+                    if (da == 0 && db == 0) continue;
+                    int[] off = new int[3];
+                    off[(ax + 1) % 3] = da;
+                    off[(ax + 2) % 3] = db;
+                    BlockPos np = f.pos.offset(off[0], off[1], off[2]);
+                    if (!isFull(world, np) || isFull(world, np.relative(f.dir))) continue;
+                    double plane = f.dir.getAxisDirection() == Direction.AxisDirection.POSITIVE
+                            ? np.get(f.dir.getAxis()) + 1 : np.get(f.dir.getAxis());
+                    faces.putIfAbsent(new FaceKey(np.asLong(), f.dir.ordinal()), new Face(np, f.dir, plane));
+                }
+            }
+        }
+
+        // ---- 3) Éclairement exact aux coins de chaque case
+        float cosIn = Mth.cos(inner), cosOut = Mth.cos(outer);
         List<float[]> tris = new ArrayList<>();
-        for (int k = 0; k < N; k++) {
-            int k2 = (k + 1) % N;
-            addTri(tris, center, bc, hitIn[k], bi[k], hitIn[k2], bi[k2]);
-            addTri(tris, hitIn[k], bi[k], hitOut[k], bo[k], hitOut[k2], bo[k2]);
-            addTri(tris, hitIn[k], bi[k], hitOut[k2], bo[k2], hitIn[k2], bi[k2]);
+        for (Face f : faces.values()) {
+            int n = f.dir.getAxis().ordinal();
+            int t1 = (n + 1) % 3, t2 = (n + 2) % 3;
+            double[] org = {f.pos.getX(), f.pos.getY(), f.pos.getZ()};
+            org[n] = f.plane;
+            Vec3 normal = new Vec3(f.dir.getStepX(), f.dir.getStepY(), f.dir.getStepZ());
+
+            double[] mid = org.clone();
+            mid[t1] += 0.5;
+            mid[t2] += 0.5;
+            Vec3 c = new Vec3(mid[0], mid[1], mid[2]);
+            Vec3 toFace = c.subtract(start);
+            double dist = toFace.length();
+            if (dist < 0.1 || dist > range + 1.0) continue;
+            Vec3 ld = toFace.scale(1.0 / dist);
+            if (normal.dot(ld) >= 0.0) continue;   // face tournée à l'opposé de la lampe
+            // hors du cône (avec la marge d'une demi-diagonale de face)
+            double angle = Math.acos(Mth.clamp((float) ld.dot(axis), -1F, 1F));
+            if (angle > outer + Math.atan2(0.9, Math.max(dist, 0.9))) continue;
+
+            Vec3 above = c.add(normal.scale(0.03));
+            if (!clear(world, e, start, above) || !clear(world, e, camPos, above)) continue;
+
+            float[][] b = new float[5][5];
+            Vector3f[][] p = new Vector3f[5][5];
+            boolean any = false;
+            for (int i = 0; i < 5; i++) {
+                for (int j = 0; j < 5; j++) {
+                    double[] q = org.clone();
+                    q[t1] += i * 0.25;
+                    q[t2] += j * 0.25;
+                    Vec3 P = new Vec3(q[0], q[1], q[2]);
+                    b[i][j] = shadeAt(P, normal, start, axis, cosIn, cosOut, intensity, range);
+                    p[i][j] = toView(P.subtract(camPos));
+                    if (b[i][j] > 0.002F) any = true;
+                }
+            }
+            if (!any) continue;
+            for (int i = 0; i < 4; i++) {
+                for (int j = 0; j < 4; j++) {
+                    if (b[i][j] <= 0.002F && b[i + 1][j] <= 0.002F && b[i][j + 1] <= 0.002F && b[i + 1][j + 1] <= 0.002F) continue;
+                    tris.add(tri(p[i][j], b[i][j], p[i + 1][j], b[i + 1][j], p[i + 1][j + 1], b[i + 1][j + 1]));
+                    tris.add(tri(p[i][j], b[i][j], p[i + 1][j + 1], b[i + 1][j + 1], p[i][j + 1], b[i][j + 1]));
+                }
+            }
         }
         if (tris.isEmpty()) return;
 
         // 1) multiplicatif : fait ressortir la texture de la surface, quel que soit le shaderpack (répété pour la force)
-        emit(tris, spotMul, GlStateManager.SourceFactor.DST_COLOR, 1F * spot * dark, 3);
+        emit(tris, spotMul, GlStateManager.SourceFactor.DST_COLOR, 1F * spot * dark, 2);
         // 2) additif léger : garantit une tache visible même dans le noir complet
-        emit(tris, spotAdd, GlStateManager.SourceFactor.ONE, 0.30F * spot * dark, 1);
+        emit(tris, spotAdd, GlStateManager.SourceFactor.ONE, 0.20F * spot * dark, 1);
     }
 
-    private static void addTri(List<float[]> out, Hit a, float ba, Hit b, float bb, Hit c, float bc) {
-        if (ba <= 0F && bb <= 0F && bc <= 0F) return;
-        if (!linked(a, b) || !linked(b, c) || !linked(a, c)) return;
-        out.add(new float[]{
-                vx(a), vy(a), vz(a), ba,
-                vx(b), vy(b), vz(b), bb,
-                vx(c), vy(c), vz(c), bc});
+    private static float[] tri(Vector3f a, float ba, Vector3f b, float bb, Vector3f c, float bc) {
+        return new float[]{a.x, a.y, a.z, ba, b.x, b.y, b.z, bb, c.x, c.y, c.z, bc};
     }
 
-    /** Deux impacts voisins appartiennent à la même surface s'ils sont à des distances proches (sinon bord d'obstacle). */
-    private static boolean linked(Hit a, Hit b) {
-        if (!a.surface || !b.surface) return false;
-        // même face de bloc, même plan : toujours reliés, même vus de très près et en biais
-        if (a.normal.equals(b.normal) && Math.abs(a.pos.subtract(b.pos).dot(a.normal)) < 0.02) return true;
-        return Math.abs(a.dist - b.dist) <= 2.5 + 0.7 * Math.min(a.dist, b.dist);
+    private static void addFace(Map<FaceKey, Face> faces, Hit h) {
+        if (!h.surface || h.block == null) return;
+        double plane = h.pos.get(h.face.getAxis());
+        faces.putIfAbsent(new FaceKey(h.block.asLong(), h.face.ordinal()), new Face(h.block, h.face, plane));
+    }
+
+    private static boolean isFull(Level world, BlockPos p) {
+        return world.getBlockState(p).isCollisionShapeFullBlock(world, p);
+    }
+
+    /** Projecteur exact en un point d'une surface : cône, distance et inclinaison. */
+    private static float shadeAt(Vec3 P, Vec3 normal, Vec3 start, Vec3 axis, float cosIn, float cosOut, float intensity, float range) {
+        Vec3 L = P.subtract(start);
+        double dist = L.length();
+        if (dist < 0.05 || dist > range) return 0F;
+        Vec3 ld = L.scale(1.0 / dist);
+        float x = Mth.clamp(((float) ld.dot(axis) - cosOut) / (cosIn - cosOut), 0F, 1F);
+        float cone = x * x * (3F - 2F * x);
+        if (cone <= 0F) return 0F;
+        float ndl = (float) Math.max(0.0, -normal.dot(ld));
+        float shade = 0.75F * intensity * cone * falloff((float) dist, range) * (0.2F + 0.8F * ndl);
+        return 1F - (float) Math.exp(-shade);
+    }
+
+    /** Rien de solide entre les deux points (avec une tolérance pour les creux et les coins). */
+    private static boolean clear(Level world, Entity e, Vec3 from, Vec3 to) {
+        BlockHitResult r = world.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, e));
+        return r.getType() == HitResult.Type.MISS || r.getLocation().distanceTo(to) < 0.4;
     }
 
     private static void emit(List<float[]> tris, ShaderInstance shader, GlStateManager.SourceFactor src, float scale, int reps) {
@@ -253,22 +357,7 @@ final class FlashlightOverlay {
         BufferUploader.drawWithShader(buf.end());
     }
 
-    // ---------------------------------------------------------------- éclairement et rayons
-
-    private static float bright(Level world, Entity e, Hit h, Vec3 dir, float radial, float intensity, float range) {
-        if (radial <= 0F || !h.surface || !visibleFromEye(world, e, h)) return 0F;
-        float ndl = (float) Math.max(0.0, -h.normal.dot(dir));
-        float shade = intensity * radial * falloff((float) h.dist, range) * (0.2F + 0.8F * ndl);
-        return 1F - (float) Math.exp(-shade);
-    }
-
-    /** La tache est cachée si un bloc se trouve entre l'œil et le point éclairé. */
-    private static boolean visibleFromEye(Level world, Entity e, Hit h) {
-        Vec3 target = h.pos.add(h.normal.scale(0.03));
-        BlockHitResult r = world.clip(new ClipContext(camPos, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, e));
-        // tolérance : dans un creux ou un coin, le rayon peut frôler un bloc voisin sans que le point soit vraiment caché
-        return r.getType() == HitResult.Type.MISS || r.getLocation().distanceTo(target) < 0.4;
-    }
+    // ---------------------------------------------------------------- rayons
 
     private static Hit cast(Level world, Entity e, Vec3 from, Vec3 dir, double range) {
         Vec3 to = from.add(dir.scale(range));
@@ -282,6 +371,8 @@ final class FlashlightOverlay {
             h.pos = r.getLocation();
             h.dist = from.distanceTo(h.pos);
             h.normal = new Vec3(r.getDirection().getStepX(), r.getDirection().getStepY(), r.getDirection().getStepZ());
+            h.block = r.getBlockPos();
+            h.face = r.getDirection();
         }
         return h;
     }
@@ -293,8 +384,8 @@ final class FlashlightOverlay {
 
     // ---------------------------------------------------------------- repères
 
-    private static Vec3 ringDir(Vector3f axis, Vector3f u, Vector3f v, float theta, int k) {
-        float phi = (float) (k * (Math.PI * 2.0 / N) - Math.PI);
+    private static Vec3 ringDir(Vector3f axis, Vector3f u, Vector3f v, float theta, int k, int count, float phase) {
+        float phi = (float) ((k + phase) * (Math.PI * 2.0 / count) - Math.PI);
         float st = Mth.sin(theta);
         Vector3f r = new Vector3f(axis).mul(Mth.cos(theta)).fma(st * Mth.cos(phi), u).fma(st * Mth.sin(phi), v);
         return toWorld(r).normalize();
@@ -308,18 +399,11 @@ final class FlashlightOverlay {
                 right.z * p.x + up.z * p.y - look.z * p.z);
     }
 
-    private static float vx(Hit h) {
-        Vec3 w = h.pos.subtract(camPos);
-        return (float) (w.x * right.x + w.y * right.y + w.z * right.z);
-    }
-
-    private static float vy(Hit h) {
-        Vec3 w = h.pos.subtract(camPos);
-        return (float) (w.x * up.x + w.y * up.y + w.z * up.z);
-    }
-
-    private static float vz(Hit h) {
-        Vec3 w = h.pos.subtract(camPos);
-        return -(float) (w.x * look.x + w.y * look.y + w.z * look.z);
+    /** Vecteur relatif à la caméra (monde) vers l'espace vue. */
+    private static Vector3f toView(Vec3 w) {
+        return new Vector3f(
+                (float) (w.x * right.x + w.y * right.y + w.z * right.z),
+                (float) (w.x * up.x + w.y * up.y + w.z * up.z),
+                -(float) (w.x * look.x + w.y * look.y + w.z * look.z));
     }
 }
