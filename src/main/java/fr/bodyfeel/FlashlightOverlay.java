@@ -28,6 +28,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.slf4j.Logger;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -230,9 +231,11 @@ final class FlashlightOverlay {
             }
         }
 
-        // ---- 2) Voisines coplanaires (comble les espaces entre les rayons)
-        for (Face f : new ArrayList<>(faces.values())) {
-            if (faces.size() > 260) break;
+        // ---- 2) Étend à toutes les faces coplanaires voisines tant qu'on reste dans le cône (plus de bords rectangulaires)
+        float coneLimit = outer;
+        ArrayDeque<Face> queue = new ArrayDeque<>(faces.values());
+        while (!queue.isEmpty() && faces.size() < 420) {
+            Face f = queue.poll();
             int ax = f.dir.getAxis().ordinal();
             for (int da = -1; da <= 1; da++) {
                 for (int db = -1; db <= 1; db++) {
@@ -241,10 +244,19 @@ final class FlashlightOverlay {
                     off[(ax + 1) % 3] = da;
                     off[(ax + 2) % 3] = db;
                     BlockPos np = f.pos.offset(off[0], off[1], off[2]);
+                    FaceKey key = new FaceKey(np.asLong(), f.dir.ordinal());
+                    if (faces.containsKey(key)) continue;
                     if (!isFull(world, np) || isFull(world, np.relative(f.dir))) continue;
                     double plane = f.dir.getAxisDirection() == Direction.AxisDirection.POSITIVE
                             ? np.get(f.dir.getAxis()) + 1 : np.get(f.dir.getAxis());
-                    faces.putIfAbsent(new FaceKey(np.asLong(), f.dir.ordinal()), new Face(np, f.dir, plane));
+                    Face nf = new Face(np, f.dir, plane);
+                    Vec3 toNew = faceCenter(nf).subtract(start);
+                    double nd = toNew.length();
+                    if (nd < 0.1 || nd > range + 1.0) continue;
+                    double ang = Math.acos(Mth.clamp((float) (toNew.scale(1.0 / nd).dot(axis)), -1F, 1F));
+                    if (ang > coneLimit + Math.atan2(0.9, Math.max(nd, 0.9))) continue;
+                    faces.put(key, nf);
+                    queue.add(nf);
                 }
             }
         }
@@ -316,6 +328,15 @@ final class FlashlightOverlay {
         faces.putIfAbsent(new FaceKey(h.block.asLong(), h.face.ordinal()), new Face(h.block, h.face, plane));
     }
 
+    private static Vec3 faceCenter(Face f) {
+        int n = f.dir.getAxis().ordinal();
+        double[] m = {f.pos.getX(), f.pos.getY(), f.pos.getZ()};
+        m[n] = f.plane;
+        m[(n + 1) % 3] += 0.5;
+        m[(n + 2) % 3] += 0.5;
+        return new Vec3(m[0], m[1], m[2]);
+    }
+
     private static boolean isFull(Level world, BlockPos p) {
         return world.getBlockState(p).isCollisionShapeFullBlock(world, p);
     }
@@ -330,8 +351,8 @@ final class FlashlightOverlay {
         float cone = x * x * (3F - 2F * x);
         if (cone <= 0F) return 0F;
         float ndl = (float) Math.max(0.0, -normal.dot(ld));
-        float shade = 0.75F * intensity * cone * falloff((float) dist, range) * (0.2F + 0.8F * ndl);
-        return 1F - (float) Math.exp(-shade);
+        float shade = intensity * cone * falloff((float) dist, range) * (0.2F + 0.8F * ndl);
+        return shade / (1F + shade);
     }
 
     /** Rien de solide entre les deux points (avec une tolérance pour les creux et les coins). */
