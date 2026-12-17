@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="tacz_bodyfeel"
+version="0.1.0"
+displayName="TACZ Body Feel"
+description="Visée libre et inertie d'arme pour TACZ."
+
+[[dependencies.tacz_bodyfeel]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.tacz_bodyfeel]]
+modId="tacz"
+mandatory=true
+versionRange="[1.2.0,)"
+ordering="AFTER"
+side="CLIENT"

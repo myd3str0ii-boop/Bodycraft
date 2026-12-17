@@ -1,0 +1,30 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+group = 'fr.bodyfeel'
+version = '0.1.0'
+base { archivesName = 'tacz-bodyfeel-1.20.1' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    copyIdeResources = true
+}
+
+repositories {
+    maven {
+        url = 'https://cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.3.19'
+    // TACZ 1.2.0-hotfix (CurseForge : projet 1028108, fichier 9623132)
+    compileOnly fg.deobf('curse.maven:timeless-and-classics-zero-1028108:9623132')
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+jar.finalizedBy 'reobfJar'
