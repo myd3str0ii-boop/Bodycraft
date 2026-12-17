@@ -8,6 +8,14 @@ Forge 1.20.1 + TACZ 1.2.0 hotfix. En multijoueur, à installer aussi sur le serv
 3. Une fois terminé, téléchargez l'artefact `tacz-bodyfeel` et décompressez-le.
 4. Mettez le jar dans `mods`, à côté de TACZ.
 
+## Lampe d'arme
+Touche **N** (modifiable dans Contrôles). Il faut un accessoire laser sur l'arme (réglable).
+Deux rendus, choisis dans la section `flashlight` de la config (`mode`) :
+- **AUTO** (défaut) : éclairage par pixel, ombres et faisceau sans shaderpack ; bascule seule sur OVERLAY dès qu'un shaderpack (Oculus/Iris) est actif.
+- **OVERLAY** : compatible shaders. Des rayons lancés côté jeu trouvent où la lumière touche ; un faisceau volumétrique (avec poussière) s'arrête sur les murs et une tache de lumière épouse les surfaces. Pas d'ombres portées ni d'éclairage par pixel.
+- **PIXEL** : toujours par pixel (invisible sous shaderpack).
+Réglages : `range`, `innerAngle`, `outerAngle`, `intensity`, `beamVisibility`, `beamSteps`, `dust`, `spotStrength`.
+
 ## Régler
 `config/tacz_bodyfeel-v2-client.toml` : zone de visée libre, inertie, mouvement de caméra, coup de tir.
 

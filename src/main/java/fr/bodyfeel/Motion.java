@@ -26,6 +26,7 @@ final class Motion {
     static float camBobPitch, camBobRoll;
     static float bobX, bobY, breath, retract;
     static boolean active;
+    static float aimingProgress;
 
     private static boolean initialized, wasOnGround;
     private static float lastYaw, lastPitch, lastFallSpeed, walkPhase, walkAmount, time, mass = 1F;
@@ -90,6 +91,7 @@ final class Motion {
         mass = TimelessAPI.getClientGunIndex(gun.getGunId(stack))
                 .map(index -> massOf(index.getType())).orElse(1F);
         float aiming = IClientPlayerGunOperator.fromLocalPlayer(player).getClientAimingProgress(partialTick);
+        aimingProgress = aiming;
         float zoom = Math.max(1F, gun.getAimingZoom(stack));
 
         // 0. Momentum : la visée suit la souris avec du retard et dépasse à l'arrêt
@@ -227,6 +229,7 @@ final class Motion {
     private static void reset() {
         initialized = false;
         active = false;
+        aimingProgress = 0F;
         lagYaw.reset();
         lagPitch.reset();
         offYaw = offPitch = camBobPitch = camBobRoll = bobX = bobY = breath = retract = 0F;

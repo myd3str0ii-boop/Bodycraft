@@ -1,0 +1,6 @@
+{
+  "key.tacz_bodyfeel.flashlight": "Toggle weapon flashlight",
+  "key.categories.tacz_bodyfeel": "TACZ Body Feel",
+  "message.tacz_bodyfeel.no_laser": "No flashlight: equip a laser attachment",
+  "message.tacz_bodyfeel.shaderpack": "PIXEL mode is invisible with a shader pack: set the config to AUTO or OVERLAY"
+}
