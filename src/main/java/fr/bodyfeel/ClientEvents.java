@@ -23,8 +23,8 @@ public final class ClientEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onCamera(ViewportEvent.ComputeCameraAngles event) {
         Motion.update((float) event.getPartialTick());
-        event.setYaw(event.getYaw() - Motion.offYaw);
-        event.setPitch(Mth.clamp(event.getPitch() - Motion.offPitch + Motion.camBobPitch + Motion.camDip.x,
+        event.setYaw(event.getYaw() + Motion.shiftYaw - Motion.offYaw);
+        event.setPitch(Mth.clamp(event.getPitch() + Motion.shiftPitch - Motion.offPitch + Motion.camBobPitch + Motion.camDip.x,
                 -90F, 90F));
         event.setRoll(event.getRoll() + Motion.camBobRoll + Motion.camRoll.x);
     }
@@ -48,16 +48,16 @@ public final class ClientEvents {
 
         float r = Motion.retract;
         pose.translate(
-                Mth.clamp(Motion.px.x, -0.08F, 0.08F) + Motion.bobX,
-                Mth.clamp(Motion.py.x, -0.1F, 0.1F) + Motion.bobY + Motion.breath * 0.003F,
-                Mth.clamp(Motion.pz.x, -0.08F, 0.12F) + 0.18F * r);
+                Mth.clamp(Motion.px.x, -0.2F, 0.2F) + Motion.bobX,
+                Mth.clamp(Motion.py.x, -0.22F, 0.22F) + Motion.bobY + Motion.breath * 0.003F,
+                Mth.clamp(Motion.pz.x, -0.15F, 0.2F) + 0.18F * r);
 
         // Rotation d'inertie autour de la poignée, et non autour de l'oeil
         pose.translate(0.15F, -0.2F, -0.35F);
         pose.mulPose(Axis.YP.rotationDegrees(-Mth.clamp(Motion.yaw.x, -12F, 12F)));
         pose.mulPose(Axis.XP.rotationDegrees(
                 -Mth.clamp(Motion.pitch.x, -10F, 10F) + Motion.breath * 0.25F + 25F * r));
-        pose.mulPose(Axis.ZP.rotationDegrees(Mth.clamp(Motion.roll.x, -10F, 10F)));
+        pose.mulPose(Axis.ZP.rotationDegrees(Mth.clamp(Motion.roll.x, -22F, 22F)));
         pose.translate(-0.15F, 0.2F, 0.35F);
     }
 

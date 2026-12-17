@@ -1,6 +1,6 @@
 # TACZ Body Feel 0.1 (prototype)
 
-Forge 1.20.1 + TACZ 1.2.0 hotfix. Mod côté client. **Pas encore compilé ni testé en jeu.**
+Forge 1.20.1 + TACZ 1.2.0 hotfix. En multijoueur, à installer aussi sur le serveur (suppression de la dispersion).
 
 ## Compiler sur GitHub
 1. Créez un dépôt et envoyez-y tout le contenu de ce dossier, `.github` compris.
@@ -9,7 +9,7 @@ Forge 1.20.1 + TACZ 1.2.0 hotfix. Mod côté client. **Pas encore compilé ni te
 4. Mettez le jar dans `mods`, à côté de TACZ.
 
 ## Régler
-`config/tacz_bodyfeel-client.toml` : zone de visée libre, inertie, mouvement de caméra, coup de tir.
+`config/tacz_bodyfeel-v2-client.toml` : zone de visée libre, inertie, mouvement de caméra, coup de tir.
 
 ## À tester en premier
 - Tirez sur un mur, arme décentrée : les impacts suivent-ils le canon ?
