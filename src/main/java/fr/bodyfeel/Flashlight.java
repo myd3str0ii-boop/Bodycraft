@@ -94,9 +94,9 @@ final class Flashlight {
         ambient += (brightness - ambient) * (1F - (float) Math.exp(-3F * dt));
         if (level < 0.01F) return;
 
-        // Sous shaderpack, le rendu par pixel est écrasé par la chaîne de shaders : on passe par le faisceau « overlay »
-        if (overlayMode()) {
-            FlashlightOverlay.capture(event, level, ambient);
+        // Sous shaderpack, le rendu par profondeur est écrasé par la chaîne de shaders : lancer de rayons dans les blocs
+        if (voxelMode()) {
+            FlashlightVoxel.capture(event, level, ambient);
             return;
         }
         try {
@@ -199,9 +199,9 @@ final class Flashlight {
 
     // ---------------------------------------------------------------- utilitaires
 
-    static boolean overlayMode() {
+    static boolean voxelMode() {
         Config.FlashMode mode = Config.FLASH_MODE.get();
-        return mode == Config.FlashMode.OVERLAY || (mode == Config.FlashMode.AUTO && shaderPackActive());
+        return mode == Config.FlashMode.VOXEL || (mode == Config.FlashMode.AUTO && shaderPackActive());
     }
 
     static boolean shaderPackActive() {

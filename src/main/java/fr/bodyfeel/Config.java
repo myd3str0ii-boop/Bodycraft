@@ -12,7 +12,7 @@ public final class Config {
     public static final ForgeConfigSpec.IntValue FLASH_STEPS;
     public static final ForgeConfigSpec.EnumValue<FlashMode> FLASH_MODE;
 
-    public enum FlashMode { AUTO, PIXEL, OVERLAY }
+    public enum FlashMode { AUTO, PIXEL, VOXEL }
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -36,10 +36,10 @@ public final class Config {
         FLASH_BEAM = b.comment("Visibilite du faisceau dans l'air (0 = invisible)").defineInRange("beamVisibility", 1.0, 0, 5);
         FLASH_SHADOWS = b.comment("Ombres projetees (un peu plus lourd)").define("shadows", true);
         FLASH_STEPS = b.comment("Qualite du faisceau (0 = pas de faisceau visible)").defineInRange("beamSteps", 20, 0, 48);
-        FLASH_MODE = b.comment("AUTO : eclairage par pixel sans shaderpack, mode OVERLAY des qu'un shaderpack est actif.",
-                "PIXEL : toujours par pixel (invisible sous shaderpack). OVERLAY : toujours le faisceau compatible shaders.").defineEnum("mode", FlashMode.AUTO);
-        FLASH_DUST = b.comment("Poussiere en suspension dans le faisceau (mode OVERLAY)").defineInRange("dust", 0.35, 0, 1);
-        FLASH_SPOT = b.comment("Force de la tache de lumiere sur les surfaces (mode OVERLAY)").defineInRange("spotStrength", 1.0, 0, 3);
+        FLASH_MODE = b.comment("AUTO : eclairage par pixel sans shaderpack, mode VOXEL des qu'un shaderpack est actif.",
+                "PIXEL : toujours par pixel (invisible sous shaderpack). VOXEL : lancer de rayons dans les blocs, compatible shaders.").defineEnum("mode", FlashMode.AUTO);
+        FLASH_DUST = b.comment("Poussiere en suspension dans le faisceau (mode VOXEL)").defineInRange("dust", 0.35, 0, 1);
+        FLASH_SPOT = b.comment("Force de l'eclairage des surfaces (mode VOXEL)").defineInRange("spotStrength", 1.0, 0, 3);
         b.pop();
         SPEC = b.build();
     }

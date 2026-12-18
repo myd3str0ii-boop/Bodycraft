@@ -2,5 +2,5 @@
   "key.tacz_bodyfeel.flashlight": "Allumer la lampe de l'arme",
   "key.categories.tacz_bodyfeel": "TACZ Body Feel",
   "message.tacz_bodyfeel.no_laser": "Pas de lampe : équipez un accessoire laser",
-  "message.tacz_bodyfeel.shaderpack": "Le mode PIXEL est invisible sous shaderpack : passez la config en AUTO ou OVERLAY"
+  "message.tacz_bodyfeel.shaderpack": "Le mode PIXEL est invisible sous shaderpack : passez la config en AUTO ou VOXEL"
 }

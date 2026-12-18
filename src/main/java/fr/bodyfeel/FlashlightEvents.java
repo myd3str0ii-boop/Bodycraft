@@ -25,10 +25,10 @@ public final class FlashlightEvents {
         }
     }
 
-    /** Mode overlay : le faisceau est dessiné une fois la chaîne de shaders terminée, juste avant l'interface. */
+    /** Mode VOXEL : la lampe est dessinée une fois la chaîne de shaders terminée, juste avant l'interface. */
     @SubscribeEvent
     public static void onGuiPre(RenderGuiEvent.Pre event) {
-        FlashlightOverlay.draw(Minecraft.getInstance());
+        FlashlightVoxel.draw(Minecraft.getInstance());
     }
 
     /** Interface masquée (F1) : l'événement ci-dessus n'a pas lieu, on dessine en fin d'image. */
@@ -36,7 +36,7 @@ public final class FlashlightEvents {
     public static void onRenderTick(TickEvent.RenderTickEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (event.phase == TickEvent.Phase.END && mc.screen == null) {
-            FlashlightOverlay.draw(mc);
+            FlashlightVoxel.draw(mc);
         }
     }
 }

@@ -1,0 +1,30 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "one",
+        "dstrgb": "zero"
+    },
+    "vertex": "bodyfeel_voxel",
+    "fragment": "bodyfeel_voxel",
+    "attributes": [ "Position" ],
+    "samplers": [
+        { "name": "DiffuseSampler" },
+        { "name": "VoxelSampler" }
+    ],
+    "uniforms": [
+        { "name": "ProjMat",    "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "InvProj",    "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ViewInv",    "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "OutSize",    "type": "float",     "count": 2,  "values": [ 1.0, 1.0 ] },
+        { "name": "CamRel",     "type": "float",     "count": 3,  "values": [ 0.5, 0.5, 0.5 ] },
+        { "name": "BaseMod",    "type": "float",     "count": 3,  "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "BaseNoise",  "type": "float",     "count": 3,  "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "LightPos",   "type": "float",     "count": 3,  "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "LightDir",   "type": "float",     "count": 3,  "values": [ 0.0, 0.0, -1.0 ] },
+        { "name": "LightColor", "type": "float",     "count": 3,  "values": [ 1.0, 1.0, 1.0 ] },
+        { "name": "Cone",       "type": "float",     "count": 2,  "values": [ 0.99, 0.94 ] },
+        { "name": "Params",     "type": "float",     "count": 4,  "values": [ 22.0, 9.0, 0.05, 28.0 ] },
+        { "name": "Extra",      "type": "float",     "count": 4,  "values": [ 1.0, 0.0, 0.0, 0.35 ] },
+        { "name": "Grade",      "type": "float",     "count": 2,  "values": [ 5.0, 0.06 ] }
+    ]
+}
