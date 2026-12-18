@@ -313,9 +313,9 @@ final class FlashlightOverlay {
         if (tris.isEmpty()) return;
 
         // 1) multiplicatif : fait ressortir la texture de la surface, quel que soit le shaderpack (répété pour la force)
-        emit(tris, spotMul, GlStateManager.SourceFactor.DST_COLOR, 1F * spot * dark, 2);
-        // 2) additif léger : garantit une tache visible même dans le noir complet
-        emit(tris, spotAdd, GlStateManager.SourceFactor.ONE, 0.20F * spot * dark, 1);
+        emit(tris, spotMul, GlStateManager.SourceFactor.DST_COLOR, 0.85F * spot * dark, 3);
+        // 2) additif très léger : un gris plat sur toute une face se voit comme un rectangle, donc on le garde minime
+        emit(tris, spotAdd, GlStateManager.SourceFactor.ONE, 0.05F * spot * dark, 1);
     }
 
     private static float[] tri(Vector3f a, float ba, Vector3f b, float bb, Vector3f c, float bc) {
