@@ -231,33 +231,33 @@ final class FlashlightOverlay {
             }
         }
 
-        // ---- 2) Étend à toutes les faces coplanaires voisines tant qu'on reste dans le cône (plus de bords rectangulaires)
-        float coneLimit = outer;
+        // ---- 2) Suit toute la surface de la grotte autour des impacts : même plan, coins rentrants, arêtes, marches.
+        //         Aucune limite de plan ni de bloc : seule la portée et le cône bornent la tache.
         ArrayDeque<Face> queue = new ArrayDeque<>(faces.values());
-        while (!queue.isEmpty() && faces.size() < 420) {
+        while (!queue.isEmpty() && faces.size() < 600) {
             Face f = queue.poll();
-            int ax = f.dir.getAxis().ordinal();
-            for (int da = -1; da <= 1; da++) {
-                for (int db = -1; db <= 1; db++) {
-                    if (da == 0 && db == 0) continue;
-                    int[] off = new int[3];
-                    off[(ax + 1) % 3] = da;
-                    off[(ax + 2) % 3] = db;
-                    BlockPos np = f.pos.offset(off[0], off[1], off[2]);
-                    FaceKey key = new FaceKey(np.asLong(), f.dir.ordinal());
-                    if (faces.containsKey(key)) continue;
-                    if (!isFull(world, np) || isFull(world, np.relative(f.dir))) continue;
-                    double plane = f.dir.getAxisDirection() == Direction.AxisDirection.POSITIVE
-                            ? np.get(f.dir.getAxis()) + 1 : np.get(f.dir.getAxis());
-                    Face nf = new Face(np, f.dir, plane);
-                    Vec3 toNew = faceCenter(nf).subtract(start);
-                    double nd = toNew.length();
-                    if (nd < 0.1 || nd > range + 1.0) continue;
-                    double ang = Math.acos(Mth.clamp((float) (toNew.scale(1.0 / nd).dot(axis)), -1F, 1F));
-                    if (ang > coneLimit + Math.atan2(0.9, Math.max(nd, 0.9))) continue;
-                    faces.put(key, nf);
-                    queue.add(nf);
+            if (!isFull(world, f.pos)) continue;   // blocs partiels (marches, plantes) : pas de propagation
+            for (Direction side : Direction.values()) {
+                if (side.getAxis() == f.dir.getAxis()) continue;
+                BlockPos sidePos = f.pos.relative(side);
+                Face nf;
+                if (isFull(world, sidePos)) {
+                    BlockPos beside = sidePos.relative(f.dir);
+                    // coin rentrant (le mur voisin monte) ou même plan
+                    nf = isFull(world, beside) ? faceOf(beside, side.getOpposite()) : faceOf(sidePos, f.dir);
+                } else {
+                    // arête sortante : la surface tourne autour du bloc
+                    nf = faceOf(f.pos, side);
                 }
+                FaceKey key = new FaceKey(nf.pos.asLong(), nf.dir.ordinal());
+                if (faces.containsKey(key)) continue;
+                Vec3 toNew = faceCenter(nf).subtract(start);
+                double nd = toNew.length();
+                if (nd < 0.1 || nd > range + 1.0) continue;
+                double ang = Math.acos(Mth.clamp((float) (toNew.scale(1.0 / nd).dot(axis)), -1F, 1F));
+                if (ang > outer + Math.atan2(1.1, Math.max(nd, 1.1))) continue;
+                faces.put(key, nf);
+                queue.add(nf);
             }
         }
 
@@ -326,6 +326,13 @@ final class FlashlightOverlay {
         if (!h.surface || h.block == null) return;
         double plane = h.pos.get(h.face.getAxis());
         faces.putIfAbsent(new FaceKey(h.block.asLong(), h.face.ordinal()), new Face(h.block, h.face, plane));
+    }
+
+    /** Face {@code dir} du bloc {@code bp}, dans le plan de la frontière du bloc. */
+    private static Face faceOf(BlockPos bp, Direction dir) {
+        double plane = dir.getAxisDirection() == Direction.AxisDirection.POSITIVE
+                ? bp.get(dir.getAxis()) + 1 : bp.get(dir.getAxis());
+        return new Face(bp, dir, plane);
     }
 
     private static Vec3 faceCenter(Face f) {
