@@ -86,7 +86,7 @@ final class FlashlightVoxel {
         }
     }
 
-    private static void run(Minecraft mc) {
+    private static void run(Minecraft mc) throws Exception {
         RenderTarget main = mc.getMainRenderTarget();
         int w = main.width, h = main.height;
         if (w <= 0 || h <= 0) return;
