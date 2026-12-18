@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="tacz_bodyfeel"
-version="1.0.1"
+version="1.0.2"
 displayName="TACZ Body Feel"
 description="Visée libre et inertie d'arme pour TACZ."
 

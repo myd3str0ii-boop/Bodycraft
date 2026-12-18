@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'fr.bodyfeel'
-version = '1.0.1'
+version = '1.0.2'
 base { archivesName = 'tacz-bodyfeel-1.20.1' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 

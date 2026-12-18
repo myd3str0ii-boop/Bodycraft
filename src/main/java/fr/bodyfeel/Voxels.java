@@ -35,8 +35,8 @@ final class Voxels {
     private static final ByteBuffer upload = BufferUtils.createByteBuffer(TEX * TEX);
     private static int plane;
 
-    static void update(Level level, Vec3 cam) {
-        ensureTexture();
+    /** Lecture des blocs (processeur uniquement : aucun appel OpenGL ici, car on est au milieu du rendu du shaderpack). */
+    static void scan(Level level, Vec3 cam) {
         baseX = Mth.floor(cam.x);
         baseY = Mth.floor(cam.y);
         baseZ = Mth.floor(cam.z);
@@ -65,12 +65,18 @@ final class Voxels {
             }
         }
 
+    }
+
+    /** Envoi de la grille au GPU, au moment du dessin de la lampe (état OpenGL vanilla). */
+    static void upload() {
+        ensureTexture();
         upload.clear();
         upload.put(data);
         upload.flip();
         GlStateManager._bindTexture(texture);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
         GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, TEX, TEX, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, upload);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
         GlStateManager._bindTexture(0);
     }
 

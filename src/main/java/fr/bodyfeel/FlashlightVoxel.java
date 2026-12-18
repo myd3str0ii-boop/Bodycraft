@@ -35,7 +35,7 @@ final class FlashlightVoxel {
     private static PostPass pass;
     private static TextureTarget copy;
     private static int width, height;
-    private static boolean failed, pending;
+    private static boolean failed, pending, firstLogged;
 
     private static final Matrix4f proj = new Matrix4f();
     private static final Matrix4f viewInv = new Matrix4f();   // espace vue -> axes du monde
@@ -67,7 +67,7 @@ final class FlashlightVoxel {
                     .setColumn(1, new Vector4f(up, 0F))
                     .setColumn(2, new Vector4f(-look.x, -look.y, -look.z, 0F));
         }
-        Voxels.update(mc.level, camPos);
+        Voxels.scan(mc.level, camPos);
         pending = true;
     }
 
@@ -87,9 +87,13 @@ final class FlashlightVoxel {
     }
 
     private static void run(Minecraft mc) throws Exception {
+        boolean first = !firstLogged;
         RenderTarget main = mc.getMainRenderTarget();
         int w = main.width, h = main.height;
         if (w <= 0 || h <= 0) return;
+        if (first) LOGGER.info("[TACZ Body Feel] Lampe VOXEL : premiere image ({}x{}), envoi de la grille de blocs", w, h);
+        Voxels.upload();
+        if (first) LOGGER.info("[TACZ Body Feel] Lampe VOXEL : grille envoyee (texture {}), erreur GL {}", Voxels.texture, GL11.glGetError());
         if (pass == null || w != width || h != height) {
             release();
             copy = new TextureTarget(w, h, false, Minecraft.ON_OSX);
@@ -99,6 +103,7 @@ final class FlashlightVoxel {
             pass.addAuxAsset("VoxelSampler", () -> Voxels.texture, Voxels.TEX, Voxels.TEX);
             width = w;
             height = h;
+            if (first) LOGGER.info("[TACZ Body Feel] Lampe VOXEL : shader charge et compile");
         }
 
         // Lampe : position et direction dans l'espace de la caméra, puis dans les axes du monde
@@ -139,6 +144,7 @@ final class FlashlightVoxel {
         fx.safeGetUniform("Grade").set(5F * Config.FLASH_SPOT.get().floatValue(), 0.06F * Config.FLASH_SPOT.get().floatValue());
 
         pass.process(partial);
+        if (first) LOGGER.info("[TACZ Body Feel] Lampe VOXEL : passe de rendu terminee, erreur GL {}", GL11.glGetError());
 
         // Le résultat est recopié dans l'image principale
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, copy.frameBufferId);
@@ -149,6 +155,10 @@ final class FlashlightVoxel {
         RenderSystem.enableBlend();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
+        if (first) {
+            firstLogged = true;
+            LOGGER.info("[TACZ Body Feel] Lampe VOXEL : premiere image terminee sans erreur");
+        }
     }
 
     private static void release() {

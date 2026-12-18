@@ -26,7 +26,7 @@ out vec4 fragColor;
 const int G = 48;
 
 bool solidAt(ivec3 cell) {
-    ivec3 c = ((cell + ivec3(BaseMod)) % G + G) % G;
+    ivec3 c = (cell + ivec3(BaseMod) + 2 * G) % G;   // cell reste dans [-30, 30] : toujours positif
     return texelFetch(VoxelSampler, ivec2(c.x + G * (c.z % 7), c.y + G * (c.z / 7)), 0).r > 0.5;
 }
 
